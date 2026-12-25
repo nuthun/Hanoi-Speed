@@ -172,19 +172,31 @@
             animation: shake 0.26s ease-in-out;
         }
 
-        /* Disk colors matched to cover art */
-        .disk-1  { background: linear-gradient(135deg, #FF7A7A, #FC6060); }
-        .disk-2  { background: linear-gradient(135deg, #4AD4C0, #30C0A8); }
-        .disk-3  { background: linear-gradient(135deg, #FFC233, #FCA800); color: #0B132B; text-shadow: none; }
-        .disk-4  { background: linear-gradient(135deg, #5B72F0, #3C54E4); }
-        .disk-5  { background: linear-gradient(135deg, #FF8E8E, #F06C6C); }
-        .disk-6  { background: linear-gradient(135deg, #3DD0BC, #2AA894); }
-        .disk-7  { background: linear-gradient(135deg, #FFB400, #E09A00); color: #0B132B; text-shadow: none; }
-        .disk-8  { background: linear-gradient(135deg, #4A62E8, #3348C8); }
-        .disk-9  { background: linear-gradient(135deg, #FC6060, #E44E4E); }
-        .disk-10 { background: linear-gradient(135deg, #30C0A8, #249987); }
-        .disk-11 { background: linear-gradient(135deg, #FCA800, #D99200); color: #0B132B; text-shadow: none; }
-        .disk-12 { background: linear-gradient(135deg, #3C54E4, #2F43C0); }
+        /* Odd disks: shared light stripe. Even disks: shared dark stripe.
+           Hue is unique per size (--disk-hue), so the stack does not repeat coral/teal/gold/blue. */
+        .disk-light {
+            background: linear-gradient(
+                135deg,
+                oklch(0.82 0.14 var(--disk-hue)),
+                oklch(0.72 0.16 var(--disk-hue))
+            );
+            color: #0B132B;
+            text-shadow: none;
+            border-color: rgba(255, 255, 255, 0.5);
+            box-shadow: 0 4px 10px -1px rgba(0, 0, 0, 0.45), inset 0 2px 4px rgba(255, 255, 255, 0.45);
+        }
+
+        .disk-dark {
+            background: linear-gradient(
+                135deg,
+                oklch(0.54 0.17 var(--disk-hue)),
+                oklch(0.42 0.15 var(--disk-hue))
+            );
+            color: #ffffff;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+            border-color: rgba(255, 255, 255, 0.18);
+            box-shadow: 0 4px 10px -1px rgba(0, 0, 0, 0.55), inset 0 1px 2px rgba(255, 255, 255, 0.18);
+        }
 
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -604,6 +616,17 @@
                 } catch (e) {
                     return '—';
                 }
+            }
+
+            // Unique hue per disk (golden-angle spacing from cover-art coral).
+            // Odd sizes share the light stripe; even sizes share the dark stripe.
+            const DISK_HUE_START = 25;
+            const DISK_HUE_STEP = 137.508;
+            function diskHue(size) {
+                return (DISK_HUE_START + (size - 1) * DISK_HUE_STEP) % 360;
+            }
+            function diskToneClass(size) {
+                return size % 2 === 1 ? 'disk-light' : 'disk-dark';
             }
 
             // Build fresh pegs array with N disks on Peg A (bottom = N, top = 1)
@@ -1093,9 +1116,9 @@
                             ? 68
                             : minW + ((diskSize - 1) / (level - 1)) * (maxW - minW);
 
-                        const colorClass = `disk-${((diskSize - 1) % 12) + 1}`;
                         const diskEl = document.createElement('div');
-                        diskEl.className = `disk ${colorClass} ${isSelected ? 'disk-selected' : ''}`;
+                        diskEl.className = `disk ${diskToneClass(diskSize)} ${isSelected ? 'disk-selected' : ''}`;
+                        diskEl.style.setProperty('--disk-hue', String(diskHue(diskSize)));
                         diskEl.style.width = `${widthPercent}%`;
                         diskEl.style.height = `${diskHeight}px`;
                         diskEl.style.fontSize = `${Math.max(9, Math.min(13, diskHeight * 0.52))}px`;
