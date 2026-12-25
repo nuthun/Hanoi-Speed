@@ -1,0 +1,1581 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tower of Hanoi - Rhythm Curve</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100dvh;
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+            background-color: #0B132B;
+            color: #FCFCFC;
+        }
+
+        :root {
+            --speed-bg: #0B132B;
+            --speed-surface: #121A35;
+            --speed-surface-2: #162040;
+            --speed-border: #2A3555;
+            --speed-coral: #FC6060;
+            --speed-teal: #30C0A8;
+            --speed-orange: #FCA800;
+            --speed-blue: #3C54E4;
+            --speed-peg: #C0D8D8;
+        }
+
+        .screen {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+            min-height: 0;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        /* Explicit Flexbox Board & Pegs for Guaranteed Visibility */
+        #gameBoard {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+            flex: 1;
+            min-height: 280px;
+            width: 100%;
+            position: relative;
+        }
+
+        @media (min-width: 640px) {
+            #gameBoard {
+                gap: 16px;
+            }
+        }
+
+        .tower-column {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+            height: 100%;
+            min-height: 260px;
+            padding: 28px 4px 18px 4px;
+            border-radius: 14px;
+            border: 2px dashed transparent;
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: background-color 0.08s ease, border-color 0.08s ease;
+        }
+
+        .tower-column:active {
+            background-color: rgba(255, 255, 255, 0.04);
+        }
+
+        .tower-selected-source {
+            border-color: rgba(60, 84, 228, 0.65) !important;
+            background-color: rgba(60, 84, 228, 0.12) !important;
+        }
+
+        .tower-valid-target {
+            border-color: rgba(48, 192, 168, 0.55) !important;
+            background-color: rgba(48, 192, 168, 0.1) !important;
+        }
+
+        .peg-rod {
+            position: absolute;
+            bottom: 18px;
+            top: 28px;
+            width: 10px;
+            border-radius: 6px 6px 0 0;
+            background-color: #C0D8D8;
+            border: 1px solid rgba(192, 216, 216, 0.85);
+            border-bottom: none;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        @media (min-width: 640px) {
+            .peg-rod {
+                width: 14px;
+            }
+        }
+
+        .peg-rod-target {
+            background-color: #30C0A8;
+            border-color: rgba(48, 192, 168, 0.9);
+        }
+
+        .peg-stack {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column-reverse;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 4px;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        .disk {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            color: #ffffff;
+            font-weight: 800;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+            box-shadow: 0 4px 10px -1px rgba(0, 0, 0, 0.5), inset 0 2px 3px rgba(255, 255, 255, 0.28);
+            flex-shrink: 0;
+            transition: transform 0.08s ease-out, box-shadow 0.08s ease-out, filter 0.08s ease-out;
+        }
+
+        .disk-selected {
+            transform: translateY(-14px) scale(1.04) !important;
+            box-shadow: 0 12px 22px rgba(252, 96, 96, 0.55), inset 0 2px 4px rgba(255, 255, 255, 0.55) !important;
+            filter: brightness(1.18);
+            animation: floatGlow 0.85s infinite alternate ease-in-out;
+        }
+
+        @keyframes floatGlow {
+            0% { transform: translateY(-12px) scale(1.03); }
+            100% { transform: translateY(-18px) scale(1.05); }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-7px); }
+            40%, 80% { transform: translateX(7px); }
+        }
+
+        .shake-error {
+            animation: shake 0.26s ease-in-out;
+        }
+
+        /* Disk colors matched to cover art */
+        .disk-1  { background: linear-gradient(135deg, #FF7A7A, #FC6060); }
+        .disk-2  { background: linear-gradient(135deg, #4AD4C0, #30C0A8); }
+        .disk-3  { background: linear-gradient(135deg, #FFC233, #FCA800); color: #0B132B; text-shadow: none; }
+        .disk-4  { background: linear-gradient(135deg, #5B72F0, #3C54E4); }
+        .disk-5  { background: linear-gradient(135deg, #FF8E8E, #F06C6C); }
+        .disk-6  { background: linear-gradient(135deg, #3DD0BC, #2AA894); }
+        .disk-7  { background: linear-gradient(135deg, #FFB400, #E09A00); color: #0B132B; text-shadow: none; }
+        .disk-8  { background: linear-gradient(135deg, #4A62E8, #3348C8); }
+        .disk-9  { background: linear-gradient(135deg, #FC6060, #E44E4E); }
+        .disk-10 { background: linear-gradient(135deg, #30C0A8, #249987); }
+        .disk-11 { background: linear-gradient(135deg, #FCA800, #D99200); color: #0B132B; text-shadow: none; }
+        .disk-12 { background: linear-gradient(135deg, #3C54E4, #2F43C0); }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        #confettiCanvas {
+            pointer-events: none;
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100dvh;
+            z-index: 60;
+        }
+
+        .history-chevron {
+            transition: transform 0.15s ease;
+        }
+
+        .history-run.open .history-chevron {
+            transform: rotate(180deg);
+        }
+
+        .history-run-details {
+            display: none;
+            padding: 0 0.75rem 0.75rem;
+        }
+
+        .history-run.open .history-run-details {
+            display: block;
+        }
+
+        /* History modal — no transform on the scroll ancestor (breaks iOS overflow) */
+        #historyModal {
+            z-index: 70;
+        }
+
+        #historyCard {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 24rem;
+            max-height: 90dvh;
+            overflow: hidden;
+            background: #121A35;
+            border: 1px solid rgba(48, 192, 168, 0.4);
+            border-radius: 1rem;
+            padding: 1.25rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+        }
+
+        #historyList {
+            display: block;
+            width: 100%;
+            height: 55dvh;
+            max-height: calc(90dvh - 9rem);
+            overflow-x: hidden;
+            overflow-y: scroll;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y !important;
+            overscroll-behavior: contain;
+            text-align: left;
+            padding-right: 2px;
+        }
+
+        .history-run {
+            display: block;
+            position: relative;
+            width: 100%;
+            margin-bottom: 0.5rem;
+            background: #0B132B;
+            border: 1px solid #2A3555;
+            border-radius: 0.875rem;
+            flex-shrink: 0;
+        }
+
+        .history-run:last-child {
+            margin-bottom: 0;
+        }
+
+        .history-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            width: 100%;
+            padding: 0.75rem 0.875rem;
+            text-align: left;
+            background: transparent;
+            border: 0;
+            color: inherit;
+            cursor: pointer;
+        }
+
+        #loseLevelBreakdown {
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y;
+            overscroll-behavior: contain;
+        }
+    </style>
+</head>
+<body class="bg-[#0B132B] text-slate-100 h-full w-full overflow-hidden select-none">
+
+    <!-- Lightweight Confetti Canvas (ONLY triggered when Level Clear modal appears) -->
+    <canvas id="confettiCanvas"></canvas>
+
+    <!-- ===================== HOME SCREEN ===================== -->
+    <section id="homeScreen" class="screen active p-4 sm:p-6">
+        <div class="w-full max-w-md mx-auto flex-1 flex flex-col justify-center gap-8">
+            <div class="w-full flex justify-center">
+                <img
+                    src="Code_Generated_Image.png"
+                    alt="Speed Tower of Hanoi"
+                    class="w-full max-w-md h-auto object-contain select-none pointer-events-none"
+                    draggable="false"
+                >
+            </div>
+
+            <div class="flex flex-col gap-3">
+                <button id="playBtn" type="button" class="w-full py-4 bg-gradient-to-r from-[#FC6060] to-[#E44E4E] hover:from-[#FF7A7A] hover:to-[#FC6060] active:scale-[0.98] text-white font-extrabold rounded-2xl shadow-lg shadow-[#FC6060]/30 text-base transition flex items-center justify-center gap-2.5">
+                    <i class="fa-solid fa-play"></i>
+                    <span id="playBtnLabel">Play</span>
+                </button>
+                <button id="newGameBtn" type="button" class="hidden w-full py-4 bg-[#121A35] hover:bg-[#162040] active:scale-[0.98] text-slate-100 font-extrabold rounded-2xl border border-[#FCA800]/40 text-base transition flex items-center justify-center gap-2.5">
+                    <i class="fa-solid fa-rotate-right text-[#FCA800]"></i>
+                    <span>New Game</span>
+                </button>
+                <button id="historyBtn" type="button" class="w-full py-4 bg-[#121A35] hover:bg-[#162040] active:scale-[0.98] text-slate-100 font-extrabold rounded-2xl border border-[#2A3555] text-base transition flex items-center justify-center gap-2.5">
+                    <i class="fa-solid fa-clock-rotate-left text-[#30C0A8]"></i>
+                    <span>History</span>
+                </button>
+            </div>
+
+            <p id="homeHint" class="text-center text-xs text-slate-500 font-medium min-h-[1rem]"></p>
+        </div>
+    </section>
+
+    <!-- ===================== HISTORY MODAL ===================== -->
+    <div id="historyModal" class="fixed inset-0 bg-[#0B132B]/90 backdrop-blur-md hidden items-center justify-center p-4">
+        <div id="historyCard" class="opacity-0 transition-opacity duration-150">
+            <h2 class="text-3xl font-black text-white tracking-tight shrink-0 text-center mb-4">History</h2>
+            <div id="historyList"></div>
+            <button id="historyCloseBtn" type="button" class="w-full mt-4 py-3.5 bg-[#162040] hover:bg-[#1E2A4A] active:scale-[0.98] text-slate-200 font-black rounded-xl border border-[#2A3555] text-sm transition shrink-0">
+                Close
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================== GAME SCREEN ===================== -->
+    <section id="gameScreen" class="screen p-2 sm:p-3 justify-between">
+
+        <!-- Compact Mobile Single-Row Header Card -->
+        <header class="w-full max-w-4xl mx-auto bg-[#121A35]/95 border border-[#2A3555] rounded-2xl p-2 sm:p-2.5 shadow-2xl flex flex-col gap-2 shrink-0">
+            
+            <!-- Row 1: Home / Restart + Live Metrics -->
+            <div class="flex items-center justify-between gap-1.5 sm:gap-2">
+                
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button id="homeFromGameBtn" type="button" title="Back to Home" class="px-2.5 sm:px-3 py-2 bg-[#162040]/80 hover:bg-[#1E2A4A] active:scale-[0.98] text-slate-200 font-bold text-xs rounded-xl transition border border-[#2A3555] flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-house text-[11px]"></i>
+                        <span class="hidden sm:inline">Home</span>
+                    </button>
+                    <button id="restartBtn" type="button" title="Restart to Level 1" class="px-2.5 sm:px-3.5 py-2 bg-[#FCA800]/15 hover:bg-[#FCA800]/25 active:bg-[#FCA800]/35 text-[#FCA800] font-bold text-xs rounded-xl transition border border-[#FCA800]/35 flex items-center justify-center gap-1.5 shrink-0">
+                        <span>↻</span>
+                        <span class="hidden sm:inline">Restart</span>
+                    </button>
+                </div>
+
+                <!-- Live Metrics -->
+                <div class="flex items-center gap-1 sm:gap-2 flex-1 min-w-0">
+                    <!-- LEVEL -->
+                    <div class="bg-[#0B132B]/80 border border-[#2A3555] px-1.5 sm:px-2 py-1 rounded-xl text-center flex-1 min-w-0">
+                        <span class="text-[8px] sm:text-[9px] uppercase tracking-wider text-slate-400 font-bold block truncate">Level</span>
+                        <span id="levelDisplay" class="text-xs sm:text-base font-black text-[#FCA800] leading-none">1</span>
+                    </div>
+
+                    <!-- DISKS -->
+                    <div class="bg-[#0B132B]/80 border border-[#2A3555] px-1.5 sm:px-2 py-1 rounded-xl text-center flex-1 min-w-0">
+                        <span class="text-[8px] sm:text-[9px] uppercase tracking-wider text-slate-400 font-bold block truncate">Disks</span>
+                        <span id="diskDisplay" class="text-xs sm:text-base font-black text-[#30C0A8] leading-none">1</span>
+                    </div>
+
+                    <!-- MOVES -->
+                    <div class="bg-[#0B132B]/80 border border-[#2A3555] px-1.5 sm:px-2 py-1 rounded-xl text-center flex-1 min-w-0">
+                        <span class="text-[8px] sm:text-[9px] uppercase tracking-wider text-slate-400 font-bold block truncate">Moves</span>
+                        <div class="flex items-baseline justify-center gap-0.5 leading-none">
+                            <span id="moveCount" class="text-xs sm:text-base font-black text-[#3C54E4]">0</span>
+                            <span class="text-[8px] sm:text-[9px] text-slate-500 font-bold">/</span>
+                            <span id="maxMoves" class="text-[8px] sm:text-[10px] text-slate-400 font-bold">1</span>
+                        </div>
+                    </div>
+
+                    <!-- TIME -->
+                    <div class="bg-[#0B132B]/80 border border-[#2A3555] px-1.5 sm:px-2 py-1 rounded-xl text-center flex-[1.4] min-w-0">
+                        <span class="text-[8px] sm:text-[9px] uppercase tracking-wider text-slate-400 font-bold block truncate">Time</span>
+                        <div class="flex items-center justify-center gap-1 leading-none">
+                            <span id="timerText" class="text-xs sm:text-base font-black font-mono text-[#30C0A8] leading-none">2.70s</span>
+                            <span id="carryoverBadge" class="hidden text-[8px] sm:text-[9px] font-mono font-bold rounded px-1 py-0.5 leading-none">+0.0s</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Row 2: Horizontal Scrollable Move History Ticker -->
+            <div class="w-full bg-[#0B132B]/85 border border-[#2A3555]/80 rounded-xl px-2 py-1 flex items-center gap-2">
+                <div class="flex items-center gap-1 text-slate-400 font-bold text-[9px] sm:text-[10px] uppercase tracking-wider pr-1.5 border-r border-[#2A3555] shrink-0">
+                    <i class="fa-solid fa-clock-rotate-left text-[#3C54E4]"></i>
+                    <span>Log</span>
+                </div>
+                <div id="moveHistoryContainer" class="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth py-0.5 min-h-[22px]">
+                    <span id="emptyHistoryMsg" class="text-slate-500 text-[11px] italic px-1">Tap a peg to begin</span>
+                </div>
+            </div>
+
+        </header>
+
+        <!-- Full-Viewport Flexbox Game Arena -->
+        <main class="w-full max-w-4xl mx-auto flex-1 mt-2 flex flex-col min-h-[280px] relative">
+            <div id="gameBoard" class="bg-[#121A35]/70 p-2 sm:p-4 rounded-2xl border border-[#2A3555] shadow-2xl overflow-hidden">
+                
+                <!-- Base Bar Foundation -->
+                <div class="absolute bottom-2 left-2 right-2 h-3.5 sm:h-4 bg-[#C0D8D8]/25 rounded-lg border-t border-[#C0D8D8]/50 shadow-inner z-0 pointer-events-none"></div>
+
+                <!-- Peg A -->
+                <div data-peg="0" class="tower-column">
+                    <div class="peg-rod"></div>
+                    <div class="absolute top-1.5 text-xs font-black text-slate-400 tracking-widest uppercase pointer-events-none">A</div>
+                    <div id="stack-0" class="peg-stack"></div>
+                </div>
+
+                <!-- Peg B -->
+                <div data-peg="1" class="tower-column">
+                    <div class="peg-rod"></div>
+                    <div class="absolute top-1.5 text-xs font-black text-slate-400 tracking-widest uppercase pointer-events-none">B</div>
+                    <div id="stack-1" class="peg-stack"></div>
+                </div>
+
+                <!-- Peg C (Target) -->
+                <div data-peg="2" class="tower-column" style="border-color: rgba(48, 192, 168, 0.35);">
+                    <div class="peg-rod peg-rod-target"></div>
+                    <div class="absolute top-1.5 text-xs font-black text-[#30C0A8] tracking-widest uppercase pointer-events-none">C</div>
+                    <div id="stack-2" class="peg-stack"></div>
+                </div>
+
+            </div>
+        </main>
+
+        <!-- Level Clear Modal -->
+        <div id="levelWinModal" class="fixed inset-0 bg-[#0B132B]/85 backdrop-blur-md hidden items-center justify-center z-50 p-4">
+            <div id="levelWinCard" class="bg-[#121A35] border border-[#30C0A8]/35 rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl transform transition-all duration-150 scale-95 opacity-0">
+                <div class="w-14 h-14 bg-[#30C0A8]/15 text-[#30C0A8] border border-[#30C0A8]/30 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl">
+                    <i class="fa-solid fa-trophy"></i>
+                </div>
+                <h2 id="winModalTitle" class="text-xl font-black text-white mb-3">Level Cleared!</h2>
+
+                <div class="bg-[#0B132B]/80 border border-[#2A3555] rounded-xl p-3 mb-4 flex flex-col gap-1.5 text-xs font-mono">
+                    <div class="flex items-center justify-between text-[#30C0A8] font-bold">
+                        <span>Time Left:</span>
+                        <span id="winTimeLeftText">+0.00s</span>
+                    </div>
+                    <div id="winPenaltyRow" class="hidden flex items-center justify-between text-[#FC6060] font-bold">
+                        <span id="winPenaltyLabel">Extra Moves Penalty:</span>
+                        <span id="winPenaltyText">−0.00s</span>
+                    </div>
+                    <div class="flex items-center justify-between font-bold border-t border-[#2A3555] pt-1.5">
+                        <span class="text-slate-400">Net Carryover:</span>
+                        <span id="winCarriedOverText" class="text-[#30C0A8]">+0.00s</span>
+                    </div>
+                    <div class="flex items-center justify-between text-slate-200 font-bold border-t border-[#2A3555] pt-1.5">
+                        <span>Next Level Starting Time:</span>
+                        <span id="winNextTimeText">0.00s</span>
+                    </div>
+                </div>
+
+                <button id="nextLevelBtn" type="button" class="w-full py-3.5 bg-gradient-to-r from-[#30C0A8] to-[#249987] hover:from-[#4AD4C0] hover:to-[#30C0A8] active:scale-[0.98] text-white font-extrabold rounded-xl shadow-lg shadow-[#30C0A8]/30 text-sm transition flex items-center justify-center gap-2">
+                    <span>Proceed to Next Level</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Permadeath "You Lose" Overlay with Run Stats -->
+        <div id="levelFailModal" class="fixed inset-0 bg-[#0B132B]/90 backdrop-blur-md hidden items-center justify-center z-50 p-4">
+            <div id="levelFailCard" class="bg-[#121A35] border border-[#FC6060]/40 rounded-2xl max-w-sm w-full p-5 sm:p-6 text-center shadow-2xl transform transition-all duration-150 scale-95 opacity-0 flex flex-col items-center gap-4 max-h-[90dvh]">
+                <h2 class="text-3xl font-black text-white tracking-tight">You Lose</h2>
+                <div id="loseRunSummary" class="w-full text-left bg-[#0B132B]/80 border border-[#2A3555] rounded-xl p-3 text-xs font-mono flex flex-col gap-1.5"></div>
+                <div id="loseLevelBreakdown" class="w-full text-left max-h-40 overflow-y-auto no-scrollbar flex flex-col gap-1.5"></div>
+                <div class="w-full flex flex-col gap-2">
+                    <button id="playAgainBtn" type="button" class="w-full py-3.5 bg-gradient-to-r from-[#FC6060] to-[#E44E4E] hover:from-[#FF7A7A] hover:to-[#FC6060] active:scale-[0.98] text-white font-black rounded-xl shadow-lg shadow-[#FC6060]/30 text-sm transition flex items-center justify-center gap-2">
+                        <span>Play Again</span>
+                    </button>
+                    <button id="loseHomeBtn" type="button" class="w-full py-3 bg-[#162040] hover:bg-[#1E2A4A] active:scale-[0.98] text-slate-200 font-bold rounded-xl border border-[#2A3555] text-sm transition">
+                        Home
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </section>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // Constants
+            const STORAGE_KEY = 'hanoi_rhythm_v5';
+            const HISTORY_KEY = 'hanoi_rhythm_history_v1';
+            const RUN_KEY = 'hanoi_rhythm_run_v1';
+            const PENALTY_PER_EXTRA_MOVE = 0.5;
+            const PEG_NAMES = ['A', 'B', 'C'];
+            const MAX_HISTORY_RUNS = 50;
+
+            // Game State
+            let level = 1;
+            let pegs = [[1], [], []];
+            let moves = 0;
+            let moveLog = [];
+            let selectedPeg = null;
+            let carryoverTime = 0;
+            let timeLeft = 0;
+            let lastWinTimeLeft = 0;
+            let lastWinExtraMoves = 0;
+            let timerRunning = false;
+            let status = 'playing'; // 'playing' | 'won' | 'lost'
+            let levelBudget = 0;
+            let currentRun = null;
+            let lastFinishedRun = null;
+
+            // High-precision timer loop references
+            let rafId = null;
+            let lastFrameTime = 0;
+            let lastSaveTime = 0;
+
+            // DOM References
+            const homeScreen = document.getElementById('homeScreen');
+            const gameScreen = document.getElementById('gameScreen');
+            const playBtn = document.getElementById('playBtn');
+            const playBtnLabel = document.getElementById('playBtnLabel');
+            const newGameBtn = document.getElementById('newGameBtn');
+            const historyBtn = document.getElementById('historyBtn');
+            const historyModal = document.getElementById('historyModal');
+            const historyCard = document.getElementById('historyCard');
+            const historyCloseBtn = document.getElementById('historyCloseBtn');
+            const historyList = document.getElementById('historyList');
+            const homeHint = document.getElementById('homeHint');
+            const homeFromGameBtn = document.getElementById('homeFromGameBtn');
+            const loseHomeBtn = document.getElementById('loseHomeBtn');
+            const loseRunSummary = document.getElementById('loseRunSummary');
+            const loseLevelBreakdown = document.getElementById('loseLevelBreakdown');
+
+            const levelDisplay = document.getElementById('levelDisplay');
+            const diskDisplay = document.getElementById('diskDisplay');
+            const moveCountEl = document.getElementById('moveCount');
+            const maxMovesEl = document.getElementById('maxMoves');
+            const timerTextEl = document.getElementById('timerText');
+            const carryoverBadge = document.getElementById('carryoverBadge');
+            const restartBtn = document.getElementById('restartBtn');
+            const gameBoard = document.getElementById('gameBoard');
+            const moveHistoryContainer = document.getElementById('moveHistoryContainer');
+            const emptyHistoryMsg = document.getElementById('emptyHistoryMsg');
+            const towerColumns = [
+                document.querySelector('[data-peg="0"]'),
+                document.querySelector('[data-peg="1"]'),
+                document.querySelector('[data-peg="2"]')
+            ];
+            const stacksDOM = [
+                document.getElementById('stack-0'),
+                document.getElementById('stack-1'),
+                document.getElementById('stack-2')
+            ];
+
+            const levelWinModal = document.getElementById('levelWinModal');
+            const levelWinCard = document.getElementById('levelWinCard');
+            const winModalTitle = document.getElementById('winModalTitle');
+            const winTimeLeftText = document.getElementById('winTimeLeftText');
+            const winPenaltyRow = document.getElementById('winPenaltyRow');
+            const winPenaltyLabel = document.getElementById('winPenaltyLabel');
+            const winPenaltyText = document.getElementById('winPenaltyText');
+            const winCarriedOverText = document.getElementById('winCarriedOverText');
+            const winNextTimeText = document.getElementById('winNextTimeText');
+            const nextLevelBtn = document.getElementById('nextLevelBtn');
+
+            const levelFailModal = document.getElementById('levelFailModal');
+            const levelFailCard = document.getElementById('levelFailCard');
+            const playAgainBtn = document.getElementById('playAgainBtn');
+            const confettiCanvas = document.getElementById('confettiCanvas');
+
+            // Math Helpers (unchanged)
+            function getOptimalMoves(lvl) {
+                return Math.pow(2, lvl) - 1;
+            }
+
+            function getBaseTimeSeconds(lvl) {
+                const M = getOptimalMoves(lvl);
+                return 2.0 + 0.70 * Math.pow(M, 0.9);
+            }
+
+            function getStartingTime(lvl, carryover) {
+                return Math.max(1.0, getBaseTimeSeconds(lvl) + carryover);
+            }
+
+            function formatTimer(seconds) {
+                return `${Math.max(0, seconds).toFixed(2)}s`;
+            }
+
+            function formatSignedSeconds(seconds) {
+                const abs = Math.abs(seconds).toFixed(2);
+                return seconds >= 0 ? `+${abs}s` : `−${abs}s`;
+            }
+
+            function formatDate(ts) {
+                try {
+                    return new Date(ts).toLocaleString(undefined, {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: 'numeric',
+                        minute: '2-digit'
+                    });
+                } catch (e) {
+                    return '—';
+                }
+            }
+
+            // Build fresh pegs array with N disks on Peg A (bottom = N, top = 1)
+            function buildFreshPegs(lvl) {
+                const stackA = [];
+                for (let d = lvl; d >= 1; d--) {
+                    stackA.push(d);
+                }
+                return [stackA, [], []];
+            }
+
+            // Validate pegs array strictly
+            function isValidPegsState(candidate, expectedLevel) {
+                if (!Array.isArray(candidate) || candidate.length !== 3) return false;
+                const seen = new Set();
+                let totalCount = 0;
+
+                for (let p = 0; p < 3; p++) {
+                    if (!Array.isArray(candidate[p])) return false;
+                    for (let i = 0; i < candidate[p].length; i++) {
+                        const disk = candidate[p][i];
+                        if (typeof disk !== 'number' || !Number.isInteger(disk) || disk < 1 || disk > expectedLevel) {
+                            return false;
+                        }
+                        if (seen.has(disk)) return false;
+                        seen.add(disk);
+                        totalCount++;
+                    }
+                }
+                return totalCount === expectedLevel;
+            }
+
+            // -------- Run History Persistence --------
+            function loadHistory() {
+                try {
+                    const raw = localStorage.getItem(HISTORY_KEY);
+                    if (!raw) return [];
+                    const data = JSON.parse(raw);
+                    return Array.isArray(data) ? data : [];
+                } catch (err) {
+                    return [];
+                }
+            }
+
+            function saveHistory(runs) {
+                try {
+                    localStorage.setItem(HISTORY_KEY, JSON.stringify(runs.slice(0, MAX_HISTORY_RUNS)));
+                } catch (err) {
+                    // ignore
+                }
+            }
+
+            function saveCurrentRunMeta() {
+                try {
+                    if (!currentRun) {
+                        localStorage.removeItem(RUN_KEY);
+                        return;
+                    }
+                    localStorage.setItem(RUN_KEY, JSON.stringify(currentRun));
+                } catch (err) {
+                    // ignore
+                }
+            }
+
+            function loadCurrentRunMeta() {
+                try {
+                    const raw = localStorage.getItem(RUN_KEY);
+                    if (!raw) return null;
+                    const data = JSON.parse(raw);
+                    if (!data || typeof data !== 'object' || !Array.isArray(data.levels)) return null;
+                    return data;
+                } catch (err) {
+                    return null;
+                }
+            }
+
+            function beginNewRun() {
+                currentRun = {
+                    id: Date.now(),
+                    startedAt: Date.now(),
+                    levels: []
+                };
+                lastFinishedRun = null;
+                saveCurrentRunMeta();
+            }
+
+            function snapshotLevel(outcome) {
+                const optimal = getOptimalMoves(level);
+                const mistakes = Math.max(0, moves - optimal);
+                const spare = Math.max(0, timeLeft);
+                const timeUsed = Math.max(0, levelBudget - spare);
+                return {
+                    level: level,
+                    outcome: outcome,
+                    moves: moves,
+                    optimal: optimal,
+                    mistakes: mistakes,
+                    spareTime: Number(spare.toFixed(3)),
+                    timeUsed: Number(timeUsed.toFixed(3)),
+                    budget: Number(levelBudget.toFixed(3)),
+                    carryoverIn: Number(carryoverTime.toFixed(3))
+                };
+            }
+
+            function finalizeRun(outcome, includeCurrentLevel) {
+                if (!currentRun) {
+                    beginNewRun();
+                }
+
+                const levels = currentRun.levels.slice();
+                if (includeCurrentLevel) {
+                    // Incomplete / failed levels are never "cleared"
+                    levels.push(snapshotLevel(outcome === 'lost' || outcome === 'abandoned' ? 'failed' : 'cleared'));
+                }
+
+                const mistakesTotal = levels.reduce((sum, L) => sum + (L.mistakes || 0), 0);
+                const cleared = levels.filter((L) => L.outcome === 'cleared').length;
+                const timeUsedTotal = levels.reduce((sum, L) => sum + (L.timeUsed || 0), 0);
+                const spareTotal = levels
+                    .filter((L) => L.outcome === 'cleared')
+                    .reduce((sum, L) => sum + (L.spareTime || 0), 0);
+
+                const finished = {
+                    id: currentRun.id || Date.now(),
+                    startedAt: currentRun.startedAt || Date.now(),
+                    endedAt: Date.now(),
+                    outcome: outcome,
+                    reachedLevel: level,
+                    levelsCleared: cleared,
+                    mistakesTotal: mistakesTotal,
+                    timeUsedTotal: Number(timeUsedTotal.toFixed(3)),
+                    spareTotal: Number(spareTotal.toFixed(3)),
+                    levels: levels
+                };
+
+                const history = loadHistory();
+                history.unshift(finished);
+                saveHistory(history);
+
+                lastFinishedRun = finished;
+                currentRun = null;
+                saveCurrentRunMeta();
+                return finished;
+            }
+
+            function hasResumableSave() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (!raw) return false;
+                    const data = JSON.parse(raw);
+                    return data && (data.status === 'playing' || data.status === 'won');
+                } catch (err) {
+                    return false;
+                }
+            }
+
+            // Safe localStorage persistence under 'hanoi_rhythm_v5'
+            function saveState() {
+                try {
+                    const payload = {
+                        level: level,
+                        pegs: pegs,
+                        moves: moves,
+                        moveLog: moveLog,
+                        carryoverTime: carryoverTime,
+                        timeLeft: timeLeft,
+                        levelBudget: levelBudget,
+                        lastWinTimeLeft: lastWinTimeLeft,
+                        lastWinExtraMoves: lastWinExtraMoves,
+                        timerRunning: timerRunning,
+                        status: status
+                    };
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+                    saveCurrentRunMeta();
+                } catch (err) {
+                    // Safely ignore storage errors
+                }
+            }
+
+            function clearState() {
+                try {
+                    localStorage.removeItem(STORAGE_KEY);
+                } catch (err) {
+                    // Safely ignore storage errors
+                }
+            }
+
+            function loadAndValidateState() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (!raw) return false;
+
+                    const data = JSON.parse(raw);
+                    if (!data || typeof data !== 'object') return false;
+
+                    if (typeof data.level !== 'number' || !Number.isInteger(data.level) || data.level < 1) {
+                        return false;
+                    }
+
+                    // Discard corrupt/empty/mismatched pegs
+                    if (!isValidPegsState(data.pegs, data.level)) {
+                        return false;
+                    }
+
+                    if (typeof data.moves !== 'number' || !Number.isInteger(data.moves) || data.moves < 0) {
+                        return false;
+                    }
+
+                    if (typeof data.carryoverTime !== 'number' || !Number.isFinite(data.carryoverTime)) {
+                        return false;
+                    }
+
+                    if (typeof data.timeLeft !== 'number' || !Number.isFinite(data.timeLeft) || data.timeLeft < 0) {
+                        return false;
+                    }
+
+                    level = data.level;
+                    pegs = data.pegs;
+                    moves = data.moves;
+                    moveLog = Array.isArray(data.moveLog) ? data.moveLog : [];
+                    carryoverTime = data.carryoverTime;
+                    timeLeft = data.timeLeft;
+                    levelBudget = (typeof data.levelBudget === 'number' && Number.isFinite(data.levelBudget) && data.levelBudget > 0)
+                        ? data.levelBudget
+                        : getStartingTime(level, carryoverTime);
+                    lastWinTimeLeft = (typeof data.lastWinTimeLeft === 'number' && Number.isFinite(data.lastWinTimeLeft)) ? data.lastWinTimeLeft : timeLeft;
+                    lastWinExtraMoves = (typeof data.lastWinExtraMoves === 'number' && Number.isInteger(data.lastWinExtraMoves)) ? data.lastWinExtraMoves : Math.max(0, moves - getOptimalMoves(level));
+                    timerRunning = Boolean(data.timerRunning);
+                    status = (data.status === 'won' || data.status === 'lost') ? data.status : 'playing';
+                    selectedPeg = null;
+
+                    currentRun = loadCurrentRunMeta() || {
+                        id: Date.now(),
+                        startedAt: Date.now(),
+                        levels: []
+                    };
+
+                    return true;
+                } catch (err) {
+                    clearState();
+                    return false;
+                }
+            }
+
+            // Lightweight Web Audio feedback
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            let audioCtx = null;
+
+            function playTone(freq, type, duration, vol) {
+                try {
+                    if (!AudioCtx) return;
+                    if (!audioCtx) audioCtx = new AudioCtx();
+                    if (audioCtx.state === 'suspended') audioCtx.resume();
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + duration);
+                } catch (e) {
+                    // Ignore audio restrictions
+                }
+            }
+
+            function playSelectSound() { playTone(520, 'sine', 0.045, 0.07); }
+            function playMoveSound() {
+                playTone(390, 'triangle', 0.045, 0.09);
+                setTimeout(() => playTone(620, 'sine', 0.06, 0.07), 20);
+            }
+            function playErrorSound() { playTone(165, 'sawtooth', 0.12, 0.09); }
+            function playWinSound() {
+                [440, 554.37, 659.25, 880].forEach((freq, idx) => {
+                    setTimeout(() => playTone(freq, 'sine', 0.16, 0.11), idx * 70);
+                });
+            }
+            function playFailSound() {
+                [270, 210, 155].forEach((freq, idx) => {
+                    setTimeout(() => playTone(freq, 'sawtooth', 0.14, 0.11), idx * 85);
+                });
+            }
+
+            // -------- Screens --------
+            function showScreen(name) {
+                homeScreen.classList.toggle('active', name === 'home');
+                gameScreen.classList.toggle('active', name === 'game');
+            }
+
+            function refreshHomeUI() {
+                if (hasResumableSave()) {
+                    playBtnLabel.textContent = 'Continue';
+                    newGameBtn.classList.remove('hidden');
+                    homeHint.textContent = 'You have a run in progress.';
+                } else {
+                    playBtnLabel.textContent = 'Play';
+                    newGameBtn.classList.add('hidden');
+                    const runs = loadHistory();
+                    homeHint.textContent = runs.length
+                        ? `${runs.length} saved run${runs.length === 1 ? '' : 's'} in history.`
+                        : 'No runs yet — tap Play to start.';
+                }
+            }
+
+            function buildLevelRowHTML(L) {
+                const failed = L.outcome === 'failed';
+                const badge = failed
+                    ? '<span class="text-[#FC6060] font-bold">Failed</span>'
+                    : '<span class="text-[#30C0A8] font-bold">Cleared</span>';
+                return `
+                    <div class="bg-[#0B132B]/70 border border-[#2A3555] rounded-lg px-2.5 py-2 flex flex-col gap-1">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-black text-slate-100">Level ${L.level}</span>
+                            ${badge}
+                        </div>
+                        <div class="grid grid-cols-3 gap-1 text-[10px] sm:text-[11px] text-slate-400 font-bold">
+                            <div><span class="text-slate-500 block">Time</span><span class="text-[#5B72F0] font-mono">${Number(L.timeUsed || 0).toFixed(2)}s</span></div>
+                            <div><span class="text-slate-500 block">Spare</span><span class="font-mono ${failed ? 'text-slate-500' : 'text-[#4AD4C0]'}">${failed ? '—' : formatSignedSeconds(L.spareTime || 0)}</span></div>
+                            <div><span class="text-slate-500 block">Mistakes</span><span class="font-mono ${(L.mistakes || 0) > 0 ? 'text-[#FCA800]' : 'text-slate-300'}">${L.mistakes || 0}</span></div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            function renderRunStatsInto(summaryEl, breakdownEl, run) {
+                if (!run) {
+                    summaryEl.innerHTML = '<p class="text-slate-500 text-center">No stats available.</p>';
+                    breakdownEl.innerHTML = '';
+                    return;
+                }
+
+                summaryEl.innerHTML = `
+                    <div class="flex items-center justify-between font-bold text-slate-200">
+                        <span>Reached</span>
+                        <span class="text-[#FCA800]">Level ${run.reachedLevel}</span>
+                    </div>
+                    <div class="flex items-center justify-between font-bold">
+                        <span class="text-slate-400">Levels Cleared</span>
+                        <span class="text-[#4AD4C0]">${run.levelsCleared}</span>
+                    </div>
+                    <div class="flex items-center justify-between font-bold">
+                        <span class="text-slate-400">Total Time Used</span>
+                        <span class="text-[#5B72F0]">${Number(run.timeUsedTotal || 0).toFixed(2)}s</span>
+                    </div>
+                    <div class="flex items-center justify-between font-bold">
+                        <span class="text-slate-400">Spare (cleared)</span>
+                        <span class="text-[#4AD4C0]">${formatSignedSeconds(run.spareTotal || 0)}</span>
+                    </div>
+                    <div class="flex items-center justify-between font-bold">
+                        <span class="text-slate-400">Mistakes</span>
+                        <span class="${(run.mistakesTotal || 0) > 0 ? 'text-[#FCA800]' : 'text-slate-300'}">${run.mistakesTotal || 0}</span>
+                    </div>
+                `;
+
+                breakdownEl.innerHTML = (run.levels || []).map(buildLevelRowHTML).join('');
+            }
+
+            function renderHistoryList() {
+                const runs = loadHistory();
+                historyList.innerHTML = '';
+
+                if (!runs.length) {
+                    historyList.innerHTML = `
+                        <p class="text-slate-500 text-sm font-medium text-center py-6 px-2">No runs yet. Finish a run to see it here.</p>
+                    `;
+                    return;
+                }
+
+                runs.forEach((run) => {
+                    const card = document.createElement('div');
+                    card.className = 'history-run';
+                    card.dataset.runId = String(run.id);
+
+                    const outcomeLabel = run.outcome === 'lost' ? 'Lost' : (run.outcome === 'abandoned' ? 'Abandoned' : 'Ended');
+                    const outcomeColor = run.outcome === 'lost' ? 'text-[#FC6060]' : 'text-slate-400';
+
+                    card.innerHTML = `
+                        <button type="button" class="history-toggle">
+                            <div style="flex:1;min-width:0;">
+                                <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.15rem;">
+                                    <span class="font-black text-sm text-white">Level ${run.reachedLevel}</span>
+                                    <span class="text-[10px] font-bold uppercase tracking-wider ${outcomeColor}">${outcomeLabel}</span>
+                                </div>
+                                <div class="text-[11px] text-slate-500 font-medium">${formatDate(run.endedAt || run.startedAt)}</div>
+                                <div class="mt-1.5 text-[10px] sm:text-[11px] font-bold text-slate-400" style="display:flex;flex-wrap:wrap;gap:0.35rem 0.75rem;">
+                                    <span>Cleared <span class="text-[#4AD4C0]">${run.levelsCleared}</span></span>
+                                    <span>Time <span class="text-[#5B72F0] font-mono">${Number(run.timeUsedTotal || 0).toFixed(1)}s</span></span>
+                                    <span>Spare <span class="text-[#4AD4C0] font-mono">${formatSignedSeconds(run.spareTotal || 0)}</span></span>
+                                    <span>Mistakes <span class="${(run.mistakesTotal || 0) > 0 ? 'text-[#FCA800]' : 'text-slate-300'}">${run.mistakesTotal || 0}</span></span>
+                                </div>
+                            </div>
+                            <i class="fa-solid fa-chevron-down history-chevron text-slate-500 text-xs" style="flex-shrink:0;"></i>
+                        </button>
+                        <div class="history-run-details">
+                            <div style="border-top:1px solid #1e293b;padding-top:0.5rem;display:flex;flex-direction:column;gap:0.375rem;">
+                                ${(run.levels || []).map(buildLevelRowHTML).join('') || '<p class="text-slate-500 text-xs text-center py-2">No level data.</p>'}
+                            </div>
+                        </div>
+                    `;
+
+                    card.querySelector('.history-toggle').addEventListener('click', (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        card.classList.toggle('open');
+                    });
+
+                    historyList.appendChild(card);
+                });
+            }
+
+            // UI Rendering Functions
+            function syncHeader() {
+                const optimal = getOptimalMoves(level);
+                levelDisplay.textContent = String(level);
+                diskDisplay.textContent = String(level);
+                moveCountEl.textContent = String(moves);
+                maxMovesEl.textContent = String(optimal);
+
+                if (moves > optimal + 2) {
+                    moveCountEl.className = 'text-xs sm:text-base font-black text-[#FC6060]';
+                } else if (moves > optimal) {
+                    moveCountEl.className = 'text-xs sm:text-base font-black text-[#FCA800]';
+                } else {
+                    moveCountEl.className = 'text-xs sm:text-base font-black text-[#3C54E4]';
+                }
+            }
+
+            function updateTimerUI() {
+                timerTextEl.textContent = formatTimer(timeLeft);
+
+                if (carryoverTime > 0.005) {
+                    carryoverBadge.textContent = `+${carryoverTime.toFixed(1)}s`;
+                    carryoverBadge.className = 'text-[8px] sm:text-[9px] font-mono font-bold text-[#4AD4C0] bg-[#30C0A8]/15 border border-[#30C0A8]/35 rounded px-1 py-0.5 leading-none';
+                    carryoverBadge.classList.remove('hidden');
+                } else if (carryoverTime < -0.005) {
+                    carryoverBadge.textContent = `−${Math.abs(carryoverTime).toFixed(1)}s`;
+                    carryoverBadge.className = 'text-[8px] sm:text-[9px] font-mono font-bold text-[#FF7A7A] bg-[#FC6060]/15 border border-[#FC6060]/35 rounded px-1 py-0.5 leading-none';
+                    carryoverBadge.classList.remove('hidden');
+                } else {
+                    carryoverBadge.classList.add('hidden');
+                }
+
+                if (timeLeft <= 2.0) {
+                    timerTextEl.className = 'text-xs sm:text-base font-black font-mono text-[#FC6060] animate-pulse leading-none';
+                } else if (timeLeft <= 4.0) {
+                    timerTextEl.className = 'text-xs sm:text-base font-black font-mono text-[#FCA800] leading-none';
+                } else {
+                    timerTextEl.className = 'text-xs sm:text-base font-black font-mono text-[#30C0A8] leading-none';
+                }
+            }
+
+            function renderBoard() {
+                const boardHeight = Math.max(260, gameBoard.clientHeight || 320);
+                const usableHeight = Math.max(120, boardHeight - 76);
+                const gapSpace = Math.max(0, (level - 1) * 4);
+                const computedDiskHeight = Math.floor((usableHeight - gapSpace) / Math.max(level, 1));
+                const diskHeight = Math.max(14, Math.min(28, computedDiskHeight));
+
+                for (let p = 0; p < 3; p++) {
+                    const stackEl = stacksDOM[p];
+                    const colEl = towerColumns[p];
+                    stackEl.innerHTML = '';
+
+                    colEl.classList.remove('tower-selected-source', 'tower-valid-target');
+                    if (selectedPeg === p) {
+                        colEl.classList.add('tower-selected-source');
+                    } else if (selectedPeg !== null) {
+                        const srcTop = pegs[selectedPeg][pegs[selectedPeg].length - 1];
+                        const dstTop = pegs[p][pegs[p].length - 1];
+                        if (srcTop !== undefined && (dstTop === undefined || srcTop < dstTop)) {
+                            colEl.classList.add('tower-valid-target');
+                        }
+                    }
+
+                    const stack = pegs[p];
+                    for (let i = 0; i < stack.length; i++) {
+                        const diskSize = stack[i];
+                        const isTop = i === stack.length - 1;
+                        const isSelected = selectedPeg === p && isTop;
+
+                        // Clear visible width stepping for every level
+                        const minW = 28;
+                        const maxW = 94;
+                        const widthPercent = level === 1
+                            ? 68
+                            : minW + ((diskSize - 1) / (level - 1)) * (maxW - minW);
+
+                        const colorClass = `disk-${((diskSize - 1) % 12) + 1}`;
+                        const diskEl = document.createElement('div');
+                        diskEl.className = `disk ${colorClass} ${isSelected ? 'disk-selected' : ''}`;
+                        diskEl.style.width = `${widthPercent}%`;
+                        diskEl.style.height = `${diskHeight}px`;
+                        diskEl.style.fontSize = `${Math.max(9, Math.min(13, diskHeight * 0.52))}px`;
+                        diskEl.textContent = String(diskSize);
+                        stackEl.appendChild(diskEl);
+                    }
+                }
+            }
+
+            function renderMoveLog() {
+                moveHistoryContainer.innerHTML = '';
+                if (moveLog.length === 0) {
+                    moveHistoryContainer.appendChild(emptyHistoryMsg);
+                    return;
+                }
+
+                for (let i = 0; i < moveLog.length; i++) {
+                    const entry = moveLog[i];
+                    const isLatest = i === moveLog.length - 1;
+                    const badge = document.createElement('div');
+                    badge.className = `shrink-0 px-2 py-0.5 rounded-md border text-[10px] font-mono font-bold flex items-center gap-0.5 ${
+                        isLatest
+                            ? 'bg-[#3C54E4]/30 border-[#3C54E4]/60 text-[#A8B4FF]'
+                            : 'bg-[#121A35] border-[#2A3555] text-slate-400'
+                    }`;
+                    badge.innerHTML = `<span class="${isLatest ? 'text-[#3C54E4]' : 'text-slate-600'}">${entry.n}.</span><span>${entry.f}→${entry.t}</span>`;
+                    moveHistoryContainer.appendChild(badge);
+                }
+                moveHistoryContainer.scrollLeft = moveHistoryContainer.scrollWidth;
+            }
+
+            // Modals
+            function openModal(modalEl, cardEl) {
+                modalEl.classList.remove('hidden');
+                modalEl.classList.add('flex');
+                requestAnimationFrame(() => {
+                    cardEl.classList.remove('scale-95', 'opacity-0');
+                    cardEl.classList.add('scale-100', 'opacity-100');
+                });
+            }
+
+            function closeAllModals() {
+                [
+                    [levelWinModal, levelWinCard],
+                    [levelFailModal, levelFailCard]
+                ].forEach(([modalEl, cardEl]) => {
+                    cardEl.classList.remove('scale-100', 'opacity-100');
+                    cardEl.classList.add('scale-95', 'opacity-0');
+                    modalEl.classList.add('hidden');
+                    modalEl.classList.remove('flex');
+                });
+                // History modal uses opacity only (no scale — scale breaks nested scroll)
+                historyCard.classList.remove('opacity-100');
+                historyCard.classList.add('opacity-0');
+                historyModal.classList.add('hidden');
+                historyModal.classList.remove('flex');
+            }
+
+            function showHistoryModal() {
+                renderHistoryList();
+                historyList.scrollTop = 0;
+                historyModal.classList.remove('hidden');
+                historyModal.classList.add('flex');
+                requestAnimationFrame(() => {
+                    historyCard.classList.remove('opacity-0');
+                    historyCard.classList.add('opacity-100');
+                });
+            }
+
+            function showWinModal(shouldFireConfetti) {
+                const penalty = lastWinExtraMoves * PENALTY_PER_EXTRA_MOVE;
+                const nextStart = getStartingTime(level + 1, carryoverTime);
+
+                winModalTitle.textContent = `Level ${level} Cleared!`;
+                winTimeLeftText.textContent = `+${lastWinTimeLeft.toFixed(2)}s`;
+
+                if (lastWinExtraMoves > 0) {
+                    winPenaltyLabel.textContent = `Extra Moves Penalty (${lastWinExtraMoves} × 0.5s):`;
+                    winPenaltyText.textContent = `−${penalty.toFixed(2)}s`;
+                    winPenaltyRow.classList.remove('hidden');
+                } else {
+                    winPenaltyRow.classList.add('hidden');
+                }
+
+                if (carryoverTime >= 0) {
+                    winCarriedOverText.textContent = `+${carryoverTime.toFixed(2)}s`;
+                    winCarriedOverText.className = 'text-[#30C0A8]';
+                } else {
+                    winCarriedOverText.textContent = `−${Math.abs(carryoverTime).toFixed(2)}s`;
+                    winCarriedOverText.className = 'text-[#FC6060]';
+                }
+
+                winNextTimeText.textContent = `${nextStart.toFixed(2)}s`;
+
+                openModal(levelWinModal, levelWinCard);
+                if (shouldFireConfetti) {
+                    triggerConfetti();
+                }
+            }
+
+            function showLoseModal() {
+                renderRunStatsInto(loseRunSummary, loseLevelBreakdown, lastFinishedRun);
+                openModal(levelFailModal, levelFailCard);
+            }
+
+            // Timer Loop
+            function startTimerLoop() {
+                if (rafId !== null || status !== 'playing') return;
+                timerRunning = true;
+                lastFrameTime = performance.now();
+                lastSaveTime = lastFrameTime;
+
+                function tick(now) {
+                    if (status !== 'playing' || !timerRunning) {
+                        rafId = null;
+                        return;
+                    }
+
+                    const dt = (now - lastFrameTime) / 1000;
+                    lastFrameTime = now;
+                    timeLeft -= dt;
+
+                    if (timeLeft <= 0) {
+                        timeLeft = 0;
+                        updateTimerUI();
+                        stopTimerLoop();
+                        triggerLoss();
+                        return;
+                    }
+
+                    updateTimerUI();
+
+                    if (now - lastSaveTime >= 150) {
+                        lastSaveTime = now;
+                        saveState();
+                    }
+
+                    rafId = requestAnimationFrame(tick);
+                }
+
+                rafId = requestAnimationFrame(tick);
+            }
+
+            function stopTimerLoop() {
+                timerRunning = false;
+                if (rafId !== null) {
+                    cancelAnimationFrame(rafId);
+                    rafId = null;
+                }
+            }
+
+            // Game Flow
+            function startLevel(lvl, nextCarryover) {
+                stopTimerLoop();
+                closeAllModals();
+
+                level = lvl;
+                carryoverTime = Number.isFinite(nextCarryover) ? nextCarryover : 0;
+                timeLeft = getStartingTime(level, carryoverTime);
+                levelBudget = timeLeft;
+                moves = 0;
+                moveLog = [];
+                selectedPeg = null;
+                lastWinTimeLeft = 0;
+                lastWinExtraMoves = 0;
+                status = 'playing';
+                pegs = buildFreshPegs(level);
+
+                syncHeader();
+                updateTimerUI();
+                renderBoard();
+                renderMoveLog();
+                saveState();
+            }
+
+            function resetRun() {
+                // If abandoning an active/won run with progress, save it to history
+                if (currentRun && status !== 'lost') {
+                    const hasProgress = (currentRun.levels && currentRun.levels.length > 0) || moves > 0 || level > 1;
+                    if (hasProgress) {
+                        finalizeRun('abandoned', status === 'playing' && (moves > 0 || level > 1));
+                    }
+                }
+                clearState();
+                beginNewRun();
+                startLevel(1, 0);
+                showScreen('game');
+            }
+
+            function triggerLoss() {
+                stopTimerLoop();
+                status = 'lost';
+                selectedPeg = null;
+                renderBoard();
+                playFailSound();
+                finalizeRun('lost', true);
+                clearState();
+                showLoseModal();
+            }
+
+            function triggerWin() {
+                stopTimerLoop();
+                status = 'won';
+                const optimal = getOptimalMoves(level);
+                lastWinTimeLeft = Math.max(0, timeLeft);
+                lastWinExtraMoves = Math.max(0, moves - optimal);
+                const penalty = lastWinExtraMoves * PENALTY_PER_EXTRA_MOVE;
+
+                // Snapshot before carryover is rewritten for the next level
+                if (!currentRun) beginNewRun();
+                currentRun.levels.push(snapshotLevel('cleared'));
+
+                carryoverTime = lastWinTimeLeft - penalty;
+                selectedPeg = null;
+
+                renderBoard();
+                playWinSound();
+                saveState();
+                showWinModal(true);
+            }
+
+            function shakePeg(pegIndex) {
+                const col = towerColumns[pegIndex];
+                if (!col) return;
+                col.classList.remove('shake-error');
+                void col.offsetWidth;
+                col.classList.add('shake-error');
+                setTimeout(() => col.classList.remove('shake-error'), 280);
+            }
+
+            function handlePegInteract(pegIndex) {
+                if (status !== 'playing') return;
+                if (!gameScreen.classList.contains('active')) return;
+
+                // Selecting a source peg
+                if (selectedPeg === null) {
+                    if (pegs[pegIndex].length === 0) {
+                        shakePeg(pegIndex);
+                        playErrorSound();
+                        return;
+                    }
+                    selectedPeg = pegIndex;
+                    playSelectSound();
+                    renderBoard();
+                    return;
+                }
+
+                // Tapping same peg deselects
+                if (selectedPeg === pegIndex) {
+                    selectedPeg = null;
+                    playSelectSound();
+                    renderBoard();
+                    return;
+                }
+
+                // Validate legal move (no penalty for illegal taps)
+                const srcDisk = pegs[selectedPeg][pegs[selectedPeg].length - 1];
+                const dstDisk = pegs[pegIndex][pegs[pegIndex].length - 1];
+                if (dstDisk !== undefined && srcDisk > dstDisk) {
+                    shakePeg(pegIndex);
+                    playErrorSound();
+                    return;
+                }
+
+                // Execute valid move immediately
+                const movedDisk = pegs[selectedPeg].pop();
+                pegs[pegIndex].push(movedDisk);
+                moves++;
+                moveLog.push({
+                    n: moves,
+                    f: PEG_NAMES[selectedPeg],
+                    t: PEG_NAMES[pegIndex]
+                });
+                selectedPeg = null;
+
+                // Start timer on first valid move
+                if (!timerRunning && timeLeft > 0) {
+                    startTimerLoop();
+                }
+
+                playMoveSound();
+                syncHeader();
+                renderBoard();
+                renderMoveLog();
+
+                // Check win condition (all N disks on Peg C)
+                if (pegs[2].length === level) {
+                    triggerWin();
+                    return;
+                }
+
+                saveState();
+            }
+
+            // Short crisp (~1.2s) Confetti Burst on Level Clear modal
+            function triggerConfetti() {
+                const ctx = confettiCanvas.getContext('2d');
+                if (!ctx) return;
+
+                confettiCanvas.width = window.innerWidth;
+                confettiCanvas.height = window.innerHeight;
+
+                const colors = ['#FC6060', '#30C0A8', '#FCA800', '#3C54E4', '#FF7A7A', '#4AD4C0'];
+                const particles = Array.from({ length: 65 }, () => ({
+                    x: Math.random() * confettiCanvas.width,
+                    y: Math.random() * (confettiCanvas.height * 0.35),
+                    size: Math.random() * 6 + 4,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    vx: Math.random() * 4 - 2,
+                    vy: Math.random() * 5 + 3,
+                    rotation: Math.random() * 360,
+                    rotSpeed: Math.random() * 12 - 6
+                }));
+
+                const startTime = performance.now();
+                const DURATION = 1200;
+
+                function frame(now) {
+                    const elapsed = now - startTime;
+                    ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+
+                    if (elapsed >= DURATION) return;
+
+                    const alpha = Math.max(0, 1 - elapsed / DURATION);
+                    for (let i = 0; i < particles.length; i++) {
+                        const p = particles[i];
+                        p.x += p.vx;
+                        p.y += p.vy;
+                        p.rotation += p.rotSpeed;
+
+                        ctx.save();
+                        ctx.translate(p.x, p.y);
+                        ctx.rotate((p.rotation * Math.PI) / 180);
+                        ctx.globalAlpha = alpha;
+                        ctx.fillStyle = p.color;
+                        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+                        ctx.restore();
+                    }
+
+                    requestAnimationFrame(frame);
+                }
+
+                requestAnimationFrame(frame);
+            }
+
+            function goHome(pauseGame) {
+                stopTimerLoop();
+                closeAllModals();
+                if (pauseGame && (status === 'playing' || status === 'won')) {
+                    // Keep save so Continue works; mark timer paused
+                    timerRunning = false;
+                    saveState();
+                }
+                showScreen('home');
+                refreshHomeUI();
+            }
+
+            function continueRun() {
+                const restored = loadAndValidateState();
+                if (!(restored && (status === 'playing' || status === 'won'))) {
+                    startFreshRun();
+                    return;
+                }
+                showScreen('game');
+                syncHeader();
+                updateTimerUI();
+                renderBoard();
+                renderMoveLog();
+                if (status === 'won') {
+                    timerRunning = false;
+                    showWinModal(false);
+                } else if (timerRunning && timeLeft > 0) {
+                    startTimerLoop();
+                }
+            }
+
+            function startFreshRun() {
+                // Abandon any in-progress save the same way Restart does
+                if (hasResumableSave()) {
+                    loadAndValidateState();
+                }
+                resetRun();
+            }
+
+            function startOrContinuePlay() {
+                if (hasResumableSave()) {
+                    continueRun();
+                    return;
+                }
+                startFreshRun();
+            }
+
+            // Event Listeners
+            towerColumns.forEach((col) => {
+                col.addEventListener('pointerdown', (e) => {
+                    e.preventDefault();
+                    const pegIndex = parseInt(col.getAttribute('data-peg'), 10);
+                    if (!Number.isNaN(pegIndex)) {
+                        handlePegInteract(pegIndex);
+                    }
+                });
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (!gameScreen.classList.contains('active')) return;
+                if (e.key === '1') handlePegInteract(0);
+                else if (e.key === '2') handlePegInteract(1);
+                else if (e.key === '3') handlePegInteract(2);
+                else if (e.key === 'Escape' && status === 'playing') {
+                    selectedPeg = null;
+                    renderBoard();
+                }
+            });
+
+            playBtn.addEventListener('click', startOrContinuePlay);
+            newGameBtn.addEventListener('click', startFreshRun);
+            historyBtn.addEventListener('click', showHistoryModal);
+            historyCloseBtn.addEventListener('click', () => {
+                closeAllModals();
+            });
+            historyModal.addEventListener('click', (e) => {
+                if (e.target === historyModal) closeAllModals();
+            });
+            // Keep wheel/touch scrolling inside the list (don't let the page eat it)
+            historyList.addEventListener('wheel', (e) => {
+                e.stopPropagation();
+            }, { passive: true });
+            historyList.addEventListener('touchmove', (e) => {
+                e.stopPropagation();
+            }, { passive: true });
+            homeFromGameBtn.addEventListener('click', () => goHome(true));
+            loseHomeBtn.addEventListener('click', () => {
+                closeAllModals();
+                clearState();
+                currentRun = null;
+                saveCurrentRunMeta();
+                goHome(false);
+            });
+
+            restartBtn.addEventListener('click', resetRun);
+            playAgainBtn.addEventListener('click', () => {
+                closeAllModals();
+                resetRun();
+            });
+            nextLevelBtn.addEventListener('click', () => startLevel(level + 1, carryoverTime));
+
+            window.addEventListener('resize', () => {
+                confettiCanvas.width = window.innerWidth;
+                confettiCanvas.height = window.innerHeight;
+                if (gameScreen.classList.contains('active')) {
+                    renderBoard();
+                }
+            });
+
+            // Boot to home; keep any in-progress save for Continue
+            function boot() {
+                // If previous session ended on a loss modal, clear stale lost save
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (raw) {
+                        const data = JSON.parse(raw);
+                        if (data && data.status === 'lost') {
+                            clearState();
+                        }
+                    }
+                } catch (err) {
+                    // ignore
+                }
+
+                currentRun = loadCurrentRunMeta();
+                showScreen('home');
+                refreshHomeUI();
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', boot);
+            } else {
+                boot();
+            }
+        })();
+    </script>
+</body>
+</html>
