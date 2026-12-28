@@ -1475,11 +1475,11 @@
                     return;
                 }
 
-                // Illegal drop on an occupied peg: retarget selection to that peg
+                // Illegal drop on an occupied peg: deselect instead of grabbing the other ring
                 const srcDisk = pegs[selectedPeg][pegs[selectedPeg].length - 1];
                 const dstDisk = pegs[pegIndex][pegs[pegIndex].length - 1];
                 if (dstDisk !== undefined && srcDisk > dstDisk) {
-                    selectedPeg = pegIndex;
+                    selectedPeg = null;
                     playSelectSound();
                     updatePegHighlights();
                     updateDiskSelection();
