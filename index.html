@@ -502,6 +502,9 @@
             let moves = 0;
             let moveLog = [];
             let selectedPeg = null;
+            let lastTouchAt = 0;
+            let suppressSelectPeg = null;
+            let suppressSelectUntil = 0;
             let carryoverTime = 0;
             let timeLeft = 0;
             let lastWinTimeLeft = 0;
@@ -1450,9 +1453,20 @@
                 showWinModal(true);
             }
 
+            function clearSelection() {
+                selectedPeg = null;
+                updatePegHighlights();
+                updateDiskSelection();
+            }
+
             function handlePegInteract(pegIndex) {
                 if (status !== 'playing') return;
                 if (!gameScreen.classList.contains('active')) return;
+
+                const now = performance.now();
+                if (selectedPeg === null && suppressSelectPeg === pegIndex && now < suppressSelectUntil) {
+                    return;
+                }
 
                 // Selecting a source peg
                 if (selectedPeg === null) {
@@ -1468,21 +1482,21 @@
 
                 // Tapping same peg deselects
                 if (selectedPeg === pegIndex) {
-                    selectedPeg = null;
                     playSelectSound();
-                    updatePegHighlights();
-                    updateDiskSelection();
+                    clearSelection();
                     return;
                 }
 
-                // Illegal drop on an occupied peg: deselect instead of grabbing the other ring
                 const srcDisk = pegs[selectedPeg][pegs[selectedPeg].length - 1];
                 const dstDisk = pegs[pegIndex][pegs[pegIndex].length - 1];
-                if (dstDisk !== undefined && srcDisk > dstDisk) {
-                    selectedPeg = null;
+                const canDrop = dstDisk === undefined || srcDisk < dstDisk;
+
+                // Other peg is not a legal drop: deselect only — never grab that peg's ring
+                if (!canDrop) {
                     playSelectSound();
-                    updatePegHighlights();
-                    updateDiskSelection();
+                    clearSelection();
+                    suppressSelectPeg = pegIndex;
+                    suppressSelectUntil = now + 450;
                     return;
                 }
 
@@ -1620,11 +1634,16 @@
             towerColumns.forEach((col) => {
                 col.addEventListener('pointerdown', (e) => {
                     e.preventDefault();
+                    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+                        lastTouchAt = performance.now();
+                    } else if (e.pointerType === 'mouse' && performance.now() - lastTouchAt < 500) {
+                        return;
+                    }
                     const pegIndex = parseInt(col.getAttribute('data-peg'), 10);
                     if (!Number.isNaN(pegIndex)) {
                         handlePegInteract(pegIndex);
                     }
-                });
+                }, { passive: false });
             });
 
             document.addEventListener('keydown', (e) => {
