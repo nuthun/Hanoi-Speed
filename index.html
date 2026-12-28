@@ -161,16 +161,6 @@
             box-shadow: 0 10px 18px rgba(0, 0, 0, 0.45);
         }
 
-        @keyframes shake {
-            0%, 100% { transform: translateX(0); }
-            20%, 60% { transform: translateX(-7px); }
-            40%, 80% { transform: translateX(7px); }
-        }
-
-        .shake-error {
-            animation: shake 0.26s ease-in-out;
-        }
-
         /* Odd disks: shared light stripe. Even disks: shared dark stripe.
            Hue is unique per size (--disk-hue), so the stack does not repeat coral/teal/gold/blue. */
         .disk-light {
@@ -921,7 +911,6 @@
                 playTone(390, 'triangle', 0.045, 0.09);
                 setTimeout(() => playTone(620, 'sine', 0.06, 0.07), 20);
             }
-            function playErrorSound() { playTone(165, 'sawtooth', 0.12, 0.09); }
             function playWinSound() {
                 [440, 554.37, 659.25, 880].forEach((freq, idx) => {
                     setTimeout(() => playTone(freq, 'sine', 0.16, 0.11), idx * 70);
@@ -1461,15 +1450,6 @@
                 showWinModal(true);
             }
 
-            function shakePeg(pegIndex) {
-                const col = towerColumns[pegIndex];
-                if (!col) return;
-                col.classList.remove('shake-error');
-                void col.offsetWidth;
-                col.classList.add('shake-error');
-                setTimeout(() => col.classList.remove('shake-error'), 280);
-            }
-
             function handlePegInteract(pegIndex) {
                 if (status !== 'playing') return;
                 if (!gameScreen.classList.contains('active')) return;
@@ -1477,8 +1457,6 @@
                 // Selecting a source peg
                 if (selectedPeg === null) {
                     if (pegs[pegIndex].length === 0) {
-                        shakePeg(pegIndex);
-                        playErrorSound();
                         return;
                     }
                     selectedPeg = pegIndex;
@@ -1497,12 +1475,14 @@
                     return;
                 }
 
-                // Validate legal move (no penalty for illegal taps)
+                // Illegal drop on an occupied peg: retarget selection to that peg
                 const srcDisk = pegs[selectedPeg][pegs[selectedPeg].length - 1];
                 const dstDisk = pegs[pegIndex][pegs[pegIndex].length - 1];
                 if (dstDisk !== undefined && srcDisk > dstDisk) {
-                    shakePeg(pegIndex);
-                    playErrorSound();
+                    selectedPeg = pegIndex;
+                    playSelectSound();
+                    updatePegHighlights();
+                    updateDiskSelection();
                     return;
                 }
 
